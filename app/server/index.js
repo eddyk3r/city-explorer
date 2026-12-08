@@ -4,6 +4,8 @@ import { pool } from './db.js'
 import { jurnal } from './jurnal.js'
 import statistici from './rute/statistici.js'
 import rutaJurnal from './rute/jurnal.js'
+import auth from './rute/auth.js'
+import { cereToken } from './autentificare.js'
 
 const app = express()
 
@@ -57,7 +59,7 @@ app.get('/api/destinatii/caut', async (req, res) => {
 })
 
 // ---------- Exercițiul 2: adăugare ----------
-app.post('/api/destinatii', async (req, res) => {
+app.post('/api/destinatii', cereToken, async (req, res) => {
   const { oras, tara, zile } = req.body
 
   const textValid = (v) => typeof v === 'string' && v.trim() !== ''
@@ -73,7 +75,7 @@ app.post('/api/destinatii', async (req, res) => {
 })
 
 // ---------- Exercițiul 3a: marcare vizitat ----------
-app.patch('/api/destinatii/:id', async (req, res) => {
+app.patch('/api/destinatii/:id', cereToken, async (req, res) => {
   const id = Number(req.params.id)
   const { vizitat } = req.body ?? {}
 
@@ -93,9 +95,22 @@ app.patch('/api/destinatii/:id', async (req, res) => {
   res.json(inForma(randuri[0]))
 })
 
+// ---------- Lab 6, exercițiul 2c: ștergere (cere token) ----------
+app.delete('/api/destinatii/:id', cereToken, async (req, res) => {
+  const id = Number(req.params.id)
+  const [rezultat] = await pool.query('DELETE FROM destinatii WHERE id = ?', [id])
+  // DELETE pe un id inexistent nu e eroare pentru bază: șterge zero rânduri
+  if (rezultat.affectedRows === 0) {
+    return res.status(404).json({ eroare: 'Destinația nu există.' })
+  }
+  res.status(204).end()
+})
+
 // ---------- Exercițiul 3c și 4b: routere ----------
 app.use('/api/statistici', statistici)
 app.use('/api/jurnal', rutaJurnal)
+// Lab 6, exercițiul 1a: conturile și tokenul (montat după express.json())
+app.use('/api/auth', auth)
 
 // ---------- Exercițiul 1c: ruta de ecou (temporară, pentru fișă) ----------
 app.all('/api/ecou/:id', (req, res) => {
